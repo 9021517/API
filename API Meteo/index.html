@@ -1,0 +1,100 @@
+<?php
+// standaardwaarden (Amsterdam)
+$latitude = 52.37;
+$longitude = 4.89;
+$place = "Amsterdam";
+$error = null;
+$weather = null;
+
+if (isset($_GET['place']) && !empty($_GET['place'])) {
+    $place = htmlspecialchars($_GET['place']);
+
+    // 1. Nominatim: plaatsnaam → coördinaten
+    $geoUrl = "https://nominatim.openstreetmap.org/search?format=json&q=" . urlencode($place);
+
+    $geoJson = @file_get_contents($geoUrl);
+    if ($geoJson === false) {
+        $error = "Kan locatie niet ophalen.";
+    } else {
+        $geoData = json_decode($geoJson, true);
+
+        if (empty($geoData)) {
+            $error = "Plaats niet gevonden.";
+        } else {
+            $latitude = $geoData[0]['lat'];
+            $longitude = $geoData[0]['lon'];
+        }
+    }
+}
+
+// 2. Open-Meteo API
+if (!$error) {
+    $weatherUrl = "https://api.open-meteo.com/v1/forecast?"
+        . "latitude=$latitude&longitude=$longitude&current_weather=true";
+
+    $weatherJson = @file_get_contents($weatherUrl);
+
+    if ($weatherJson === false) {
+        $error = "Weerdata kon niet worden opgehaald.";
+    } else {
+        $weatherData = json_decode($weatherJson, true);
+        $weather = $weatherData['current_weather'];
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <title>Meteo App</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #eef2f3;
+            padding: 40px;
+        }
+        .card {
+            background: #fff;
+            padding: 20px;
+            max-width: 400px;
+            margin: auto;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        input, button {
+            padding: 10px;
+            width: 100%;
+            margin-top: 10px;
+        }
+        .error {
+            color: red;
+            margin-top: 10px;
+        }
+        .loading {
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Weerbericht</h2>
+
+    <form method="get">
+        <input type="text" name="place" placeholder="Plaatsnaam" value="<?= $place ?>">
+        <button type="submit">Bekijk weer</button>
+    </form>
+
+    <?php if ($error): ?>
+        <p class="error"><?= $error ?></p>
+    <?php elseif ($weather): ?>
+        <h3><?= $place ?></h3>
+        <p>🌡 Temperatuur: <?= $weather['temperature'] ?> °C</p>
+        <p>💨 Wind: <?= $weather['windspeed'] ?> km/u</p>
+    <?php else: ?>
+        <p class="loading">Laden...</p>
+    <?php endif; ?>
+</div>
+
+</body>
+</html>
